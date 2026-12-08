@@ -6,6 +6,8 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use App\Models\Order;
 use App\Models\OrderItem;
+use App\Models\Product;
+use Illuminate\Validation\ValidationException;
 
 class CheckoutController extends Controller
 {
@@ -27,54 +29,85 @@ class CheckoutController extends Controller
         return view('checkout', compact('cart', 'total'));
     }
 
-    public function store(Request $request)
-    {
-        $validated = $request->validate([
-            'customer_name' => 'required|string|max:255',
-            'email' => 'required|email|max:255',
-            'phone' => 'required|string|max:20',
-            'address' => 'required|string|max:1000',
-        ]);
+    
+public function store(Request $request)
+{
+    $validated = $request->validate([
+        'customer_name' => 'required|string|max:255',
+        'email' => 'required|email|max:255',
+        'phone' => 'required|string|max:20',
+        'address' => 'required|string|max:1000',
+    ]);
 
-        $cart = session()->get('cart', []);
+    $cart = session()->get('cart', []);
 
-        if (empty($cart)) {
-            return redirect()->route('cart.index');
-        }
+    if (empty($cart)) {
+        return redirect()->route('cart.index');
+    }
+
+    $order = DB::transaction(function () use ($validated, $cart) {
 
         $total = 0;
+        $products = [];
 
-        foreach ($cart as $item) {
-            $total += $item['price'] * $item['quantity'];
-        }
+        // Check available stock before creating the order
+        foreach ($cart as $productId => $item) {
 
-        $order = DB::transaction(function () use ($validated, $cart, $total) {
+            $product = Product::whereKey($productId)
+                ->lockForUpdate()
+                ->first();
 
-            $order = Order::create([
-                'user_id' => auth()->id(),
-                'customer_name' => $validated['customer_name'],
-                'email' => $validated['email'],
-                'phone' => $validated['phone'],
-                'address' => $validated['address'],
-                'total_amount' => $total,
-                'status' => 'pending',
-            ]);
-
-            foreach ($cart as $item) {
-                OrderItem::create([
-                    'order_id' => $order->id,
-                    'product_name' => $item['name'],
-                    'price' => $item['price'],
-                    'quantity' => $item['quantity'],
-                    'subtotal' => $item['price'] * $item['quantity'],
+            if (!$product) {
+                throw ValidationException::withMessages([
+                    'stock' => 'A product in your cart is no longer available.',
                 ]);
             }
 
-            return $order;
-        });
+            if ($product->stock < $item['quantity']) {
+                throw ValidationException::withMessages([
+                    'stock' => $product->name .
+                        ' has only ' . $product->stock .
+                        ' items available.',
+                ]);
+            }
 
-        session()->forget('cart');
+            $products[$productId] = $product;
 
-        return view('order-success', compact('order'));
-    }
+            $total += $product->price * $item['quantity'];
+        }
+
+        // Create order
+        $order = Order::create([
+            'user_id' => auth()->id(),
+            'customer_name' => $validated['customer_name'],
+            'email' => $validated['email'],
+            'phone' => $validated['phone'],
+            'address' => $validated['address'],
+            'total_amount' => $total,
+            'status' => 'pending',
+        ]);
+
+        // Create order items and reduce stock
+        foreach ($cart as $productId => $item) {
+
+            $product = $products[$productId];
+
+            OrderItem::create([
+                'order_id' => $order->id,
+                'product_name' => $product->name,
+                'price' => $product->price,
+                'quantity' => $item['quantity'],
+                'subtotal' => $product->price * $item['quantity'],
+            ]);
+
+            $product->decrement('stock', $item['quantity']);
+        }
+
+        return $order;
+    });
+
+    session()->forget('cart');
+
+    return view('order-success', compact('order'));
+}
 }

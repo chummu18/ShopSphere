@@ -198,9 +198,9 @@
 
     <h2>ShopSphere</h2>
 
+    <a href="{{ route('admin.dashboard') }}">🏠 Dashboard</a>
+    
     <a href="{{ route('admin.products.index') }}">📦 Products</a>
-
-    <a href="{{ route('admin.orders.index') }}">🛒 Orders</a>
 
     <a href="{{ route('admin.customers.index') }}">👥 Customers</a>
 

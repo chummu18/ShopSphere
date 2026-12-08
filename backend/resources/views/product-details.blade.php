@@ -61,6 +61,45 @@
         .cart-btn:hover {
             background: #1d4ed8;
         }
+
+        .out-of-stock {
+            background: #999;
+            color: white;
+            padding: 12px 25px;
+            border: none;
+            border-radius: 6px;
+            cursor: not-allowed;
+            font-size: 16px;
+        }
+
+        .review-section {
+            max-width: 1000px;
+            margin: 30px auto;
+            background: white;
+            padding: 30px;
+            border-radius: 12px;
+        }
+
+        .review-input {
+            width: 100%;
+            padding: 10px;
+            margin: 10px 0 15px;
+            box-sizing: border-box;
+        }
+
+        .wishlist-btn {
+            background: #e63946;
+            color: white;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            margin-top: 10px;
+        }
+
+        .wishlist-btn:hover {
+            background: #c92a37;
+        }
     </style>
 </head>
 
@@ -95,17 +134,30 @@
 
         <p>Category: {{ $product->category }}</p>
 
-        <p>Available Stock: {{ $product->stock }}</p>
+        <p>
+            Available Stock:
+            <strong>{{ $product->stock }}</strong>
+        </p>
 
-        <form action="{{ route('cart.add', $product->id) }}" method="POST">
-            @csrf
+        @if ($product->stock > 0)
 
-            <button type="submit" class="cart-btn">
-                Add to Cart
+            <form action="{{ route('cart.add', $product->id) }}" method="POST">
+                @csrf
+
+                <button type="submit" class="cart-btn">
+                    Add to Cart
+                </button>
+            </form>
+
+        @else
+
+            <button type="button" class="out-of-stock" disabled>
+                Out of Stock
             </button>
-        </form>
 
-        <br>
+        @endif
+
+        <br><br>
 
         <a href="/" class="back">← Back to Home</a>
 
@@ -113,14 +165,20 @@
 
 </div>
 
-</body>
-</html>
-<div style="max-width: 1000px; margin: 30px auto; background: white; padding: 30px; border-radius: 12px;">
+<div class="review-section">
 
     <h2>Customer Reviews</h2>
 
     @if (session('success'))
-        <p style="color: green;">{{ session('success') }}</p>
+        <p style="color: green;">
+            {{ session('success') }}
+        </p>
+    @endif
+
+    @if (session('error'))
+        <p style="color: red;">
+            {{ session('error') }}
+        </p>
     @endif
 
     @if ($errors->any())
@@ -134,15 +192,19 @@
     <form action="{{ route('reviews.store', $product->id) }}" method="POST">
         @csrf
 
-        <label>Your Name</label><br>
-        <input type="text" name="customer_name"
+        <label>Your Name</label>
+
+        <input
+            type="text"
+            name="customer_name"
             value="{{ old('customer_name') }}"
             required
-            style="width: 100%; padding: 10px; margin: 10px 0 15px;">
+            class="review-input"
+        >
 
-        <label>Rating</label><br>
-        <select name="rating" required
-            style="padding: 10px; margin: 10px 0 15px;">
+        <label>Rating</label>
+
+        <select name="rating" required class="review-input">
             <option value="">Select Rating</option>
             <option value="5">5 - Excellent ⭐⭐⭐⭐⭐</option>
             <option value="4">4 - Very Good ⭐⭐⭐⭐</option>
@@ -151,13 +213,14 @@
             <option value="1">1 - Poor ⭐</option>
         </select>
 
-        <br>
+        <label>Your Review</label>
 
-        <label>Your Review</label><br>
-        <textarea name="comment" rows="4" required
-            style="width: 100%; padding: 10px; margin: 10px 0 15px;">{{ old('comment') }}</textarea>
-
-        <br>
+        <textarea
+            name="comment"
+            rows="4"
+            required
+            class="review-input"
+        >{{ old('comment') }}</textarea>
 
         <button type="submit" class="cart-btn">
             Submit Review
@@ -165,11 +228,12 @@
     </form>
 
     <form action="{{ route('wishlist.add', $product->id) }}" method="POST">
-    @csrf
-    <button type="submit" style="background: #e63946; color: white; padding: 12px 20px; border: none; border-radius: 6px; cursor: pointer; margin-top: 10px;">
-        ❤️ Add to Wishlist
-    </button>
-</form>
+        @csrf
+
+        <button type="submit" class="wishlist-btn">
+            ❤️ Add to Wishlist
+        </button>
+    </form>
 
     <hr>
 
@@ -187,7 +251,9 @@
 
             <p>{{ $review->comment }}</p>
 
-            <small>{{ $review->created_at->format('d M Y') }}</small>
+            <small>
+                {{ $review->created_at->format('d M Y') }}
+            </small>
 
         </div>
 
@@ -198,3 +264,6 @@
     @endforelse
 
 </div>
+
+</body>
+</html>

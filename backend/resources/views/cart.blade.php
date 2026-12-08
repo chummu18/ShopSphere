@@ -50,59 +50,66 @@
             margin-bottom: 20px;
         }
 
+        .error {
+            color: #dc2626;
+            margin-bottom: 20px;
+        }
+
         .back {
             display: inline-block;
             margin-top: 20px;
             color: #2563eb;
             text-decoration: none;
         }
+
         .remove-btn {
-    background: #dc2626;
-    color: white;
-    padding: 9px 18px;
-    border: none;
-    border-radius: 6px;
-    cursor: pointer;
-    font-size: 14px;
-}
+            background: #dc2626;
+            color: white;
+            padding: 9px 18px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 14px;
+        }
 
-.remove-btn:hover {
-    background: #b91c1c;
-}
-.update-btn {
-    background: #2563eb;
-    color: white;
-    padding: 9px 18px;
-    border: none;
-    border-radius: 6px;
-    cursor: pointer;
-    font-size: 14px;
-}
+        .remove-btn:hover {
+            background: #b91c1c;
+        }
 
-.update-btn:hover {
-    background: #1d4ed8;
-}
+        .update-btn {
+            background: #2563eb;
+            color: white;
+            padding: 9px 18px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+        }
 
-input[type="number"] {
-    width: 65px;
-    padding: 8px;
-    border: 1px solid #ccc;
-    border-radius: 5px;
-}
-.checkout-btn {
-    display: inline-block;
-    background: #16a34a;
-    color: white;
-    padding: 13px 25px;
-    border-radius: 6px;
-    text-decoration: none;
-    font-weight: bold;
-    margin-top: 15px;
-}
+        .update-btn:hover {
+            background: #1d4ed8;
+        }
 
-.checkout-btn:hover {
-    background: #15803d;
-}
+        input[type="number"] {
+            width: 65px;
+            padding: 8px;
+            border: 1px solid #ccc;
+            border-radius: 5px;
+        }
+
+        .checkout-btn {
+            display: inline-block;
+            background: #16a34a;
+            color: white;
+            padding: 13px 25px;
+            border-radius: 6px;
+            text-decoration: none;
+            font-weight: bold;
+            margin-top: 15px;
+        }
+
+        .checkout-btn:hover {
+            background: #15803d;
+        }
     </style>
 </head>
 
@@ -116,7 +123,21 @@ input[type="number"] {
 
     <h1>Your Shopping Cart</h1>
 
-    
+    @if (session('success'))
+        <p class="success">{{ session('success') }}</p>
+    @endif
+
+    @if (session('error'))
+        <p class="error">{{ session('error') }}</p>
+    @endif
+
+    @if ($errors->any())
+        <div class="error">
+            @foreach ($errors->all() as $error)
+                <p>{{ $error }}</p>
+            @endforeach
+        </div>
+    @endif
 
     @php
         $total = 0;
@@ -127,41 +148,67 @@ input[type="number"] {
         @php
             $subtotal = $item['price'] * $item['quantity'];
             $total += $subtotal;
+            $availableStock = $products[$id]->stock ?? 0;
         @endphp
 
         <div class="cart-item">
 
             <img
-                src="{{ asset('images/' . $item['image']) }}"
+                src="{{ str_starts_with($item['image'] ?? '', 'products/')
+                    ? asset('storage/' . $item['image'])
+                    : asset('images/' . ($item['image'] ?? '')) }}"
                 alt="{{ $item['name'] }}"
             >
 
             <div>
                 <h3>{{ $item['name'] }}</h3>
 
-                <p>Price: ₹{{ number_format($item['price'], 2) }}</p>
+                <p>
+                    Price: ₹{{ number_format($item['price'], 2) }}
+                </p>
 
-                <form action="{{ route('cart.update', $id) }}" method="POST">
-    @csrf
+                <p>
+                    Available Stock:
+                    <strong>{{ $availableStock }}</strong>
+                </p>
 
-    <label>Quantity:</label>
+                @if ($availableStock > 0)
 
-    <input
-        type="number"
-        name="quantity"
-        value="{{ $item['quantity'] }}"
-        min="1"
-        required
-    >
+                    <form action="{{ route('cart.update', $id) }}" method="POST">
+                        @csrf
 
-    <button type="submit" class="update-btn">
-        Update
-    </button>
-</form>
+                        <label>Quantity:</label>
+
+                        <input
+                            type="number"
+                            name="quantity"
+                            value="{{ $item['quantity'] }}"
+                            min="1"
+                            max="{{ $availableStock }}"
+                            required
+                        >
+
+                        <button type="submit" class="update-btn">
+                            Update
+                        </button>
+                    </form>
+
+                @else
+                    <p class="error">This product is currently out of stock.</p>
+                @endif
 
                 <p class="price">
                     Subtotal: ₹{{ number_format($subtotal, 2) }}
                 </p>
+
+                <form action="{{ route('cart.remove', $id) }}" method="POST">
+                    @csrf
+
+                    <button type="submit" class="remove-btn">
+                        Remove
+                    </button>
+                </form>
+
             </div>
 
         </div>
@@ -170,13 +217,16 @@ input[type="number"] {
         <p>Your shopping cart is empty.</p>
     @endforelse
 
-   @if (count($cart) > 0)
-    <h2>Total: ₹{{ number_format($total, 2) }}</h2>
+    @if (count($cart) > 0)
 
-    <a href="{{ route('checkout.index') }}" class="checkout-btn">
-        Proceed to Checkout
-    </a>
-@endif  
+        <h2>Total: ₹{{ number_format($total, 2) }}</h2>
+
+        <a href="{{ route('checkout.index') }}" class="checkout-btn">
+            Proceed to Checkout
+        </a>
+
+    @endif
+
     <a href="/" class="back">← Continue Shopping</a>
 
 </div>
